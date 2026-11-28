@@ -92,6 +92,29 @@ jobs:
         working-directory: polytone-1.21.1
         run: ./gradlew :fabric:build --no-daemon --stacktrace
 
+      - name: Diagnose invalid cached dependency archives
+        if: always()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile
+
+          roots = [Path.home() / ".gradle/caches/modules-2/files-2.1"]
+          found = False
+          for root in roots:
+              if not root.exists():
+                  continue
+              for jar in root.rglob("*.jar"):
+                  try:
+                      with zipfile.ZipFile(jar) as z:
+                          z.infolist()
+                  except Exception as e:
+                      found = True
+                      print(f"INVALID_JAR: {jar} :: {type(e).__name__}: {e}")
+          if not found:
+              print("No invalid cached JARs found in modules-2/files-2.1")
+          PY
+
       - name: Upload JAR artifacts
         uses: actions/upload-artifact@v4
         with:
