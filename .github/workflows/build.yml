@@ -39,6 +39,10 @@ jobs:
               "codecui_version = 1.21.1-1.4.10",
               "codecui_version = 1.21.1-1.4.12"
           )
+          s = s.replace(
+              "nexp_version = 1.2.0",
+              "nexp_version = 1.2.1"
+          )
           props.write_text(s)
 
           common = Path("common/build.gradle.kts")
@@ -58,6 +62,7 @@ jobs:
           fabric.write_text(s)
 
           assert "codecui_version = 1.21.1-1.4.12" in props.read_text()
+          assert "nexp_version = 1.2.1" in props.read_text()
           assert 'modCompileOnly("maven.modrinth:zRIA8Bvc:tyxf4yfX")' in common.read_text()
           assert 'modImplementation("maven.modrinth:zRIA8Bvc:tyxf4yfX")' in fabric.read_text()
           PY
