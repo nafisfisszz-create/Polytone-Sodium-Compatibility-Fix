@@ -96,7 +96,7 @@ jobs:
           )
           s = s.replace(
               'implementation("hollowpoint:nexp:${nexp_version}")',
-              'implementation(files("../libs/nexp.jar"))'
+              'implementation("nexp:nexp:1.2.0")'
           )
           s = s.replace(
               'modImplementation("net.mehvahdjukaar:nautilus_studio-fabric:${nautilus_studio_version}")',
@@ -104,18 +104,11 @@ jobs:
           )
           fabric.write_text(s)
 
-          # Make the recovered Nexp JAR resolvable as a normal module component.
-          # Fabric Loom's include() cannot nest a raw Gradle file dependency.
-          root_build = Path("build.gradle.kts")
-          s = root_build.read_text()
-          old_flat_dir = '''        flatDir {
-              dirs("mods")
-          }'''
-          new_flat_dir = '''        flatDir {
-              dirs("mods", rootProject.file("libs"))
-          }'''
-          assert old_flat_dir in s, "Expected flatDir repository declaration not found"
-          root_build.write_text(s.replace(old_flat_dir, new_flat_dir))
+          # Resolve the recovered binary as a normal module component in both subprojects.
+          for build_file in (common, fabric):
+              text = build_file.read_text()
+              text = 'repositories { flatDir { dirs(rootProject.file("libs")) } }\\n\\n' + text
+              build_file.write_text(text)
 
           assert "codecui_version = 1.21.1-1.4.12" in props.read_text()
           assert 'implementation("nexp:nexp:1.2.0")' in common.read_text()
