@@ -27,6 +27,41 @@ jobs:
           test -f polytone-1.21.1/fabric/build.gradle.kts
           chmod +x polytone-1.21.1/gradlew
 
+      - name: Patch unavailable dependency coordinates
+        working-directory: polytone-1.21.1
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          props = Path("gradle.properties")
+          s = props.read_text()
+          s = s.replace(
+              "codecui_version = 1.21.1-1.4.10",
+              "codecui_version = 1.21.1-1.4.12"
+          )
+          props.write_text(s)
+
+          common = Path("common/build.gradle.kts")
+          s = common.read_text()
+          s = s.replace(
+              'compileOnly("net.mehvahdjukaar:nautilus_studio-common:${nautilus_studio_version}")',
+              'modCompileOnly("maven.modrinth:zRIA8Bvc:tyxf4yfX")'
+          )
+          common.write_text(s)
+
+          fabric = Path("fabric/build.gradle.kts")
+          s = fabric.read_text()
+          s = s.replace(
+              'modImplementation("net.mehvahdjukaar:nautilus_studio-fabric:${nautilus_studio_version}")',
+              'modImplementation("maven.modrinth:zRIA8Bvc:tyxf4yfX")'
+          )
+          fabric.write_text(s)
+
+          assert "codecui_version = 1.21.1-1.4.12" in props.read_text()
+          assert 'modCompileOnly("maven.modrinth:zRIA8Bvc:tyxf4yfX")' in common.read_text()
+          assert 'modImplementation("maven.modrinth:zRIA8Bvc:tyxf4yfX")' in fabric.read_text()
+          PY
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
