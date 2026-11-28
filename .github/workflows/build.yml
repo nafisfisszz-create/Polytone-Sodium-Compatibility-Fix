@@ -107,7 +107,7 @@ jobs:
           # Resolve the recovered binary as a normal module component in both subprojects.
           for build_file in (common, fabric):
               text = build_file.read_text()
-              text = 'repositories { flatDir { dirs(rootProject.file("libs")) } }\\n\\n' + text
+              text = 'repositories { flatDir { dirs(rootProject.file("libs")) } }\n\n' + text
               build_file.write_text(text)
 
           assert "codecui_version = 1.21.1-1.4.12" in props.read_text()
