@@ -37,7 +37,7 @@ jobs:
           import zipfile
 
           source = Path("/tmp/polytone-reference.jar")
-          target = Path("polytone-1.21.1/libs/nexp.jar")
+          target = Path("polytone-1.21.1/libs/nexp-1.2.0.jar")
           with zipfile.ZipFile(source) as archive:
               matches = [
                   name for name in archive.namelist()
@@ -80,7 +80,7 @@ jobs:
           s = common.read_text()
           s = s.replace(
               'implementation("hollowpoint:nexp:${nexp_version}")',
-              'implementation(files("../libs/nexp.jar"))'
+              'implementation("nexp:nexp:1.2.0")'
           )
           s = s.replace(
               'compileOnly("net.mehvahdjukaar:nautilus_studio-common:${nautilus_studio_version}")',
@@ -92,7 +92,7 @@ jobs:
           s = fabric.read_text()
           s = s.replace(
               'include("hollowpoint:nexp:${nexp_version}")',
-              'include(files("../libs/nexp.jar"))'
+              'include("nexp:nexp:1.2.0")'
           )
           s = s.replace(
               'implementation("hollowpoint:nexp:${nexp_version}")',
@@ -104,11 +104,24 @@ jobs:
           )
           fabric.write_text(s)
 
+          # Make the recovered Nexp JAR resolvable as a normal module component.
+          # Fabric Loom's include() cannot nest a raw Gradle file dependency.
+          root_build = Path("build.gradle.kts")
+          s = root_build.read_text()
+          old_flat_dir = '''        flatDir {
+              dirs("mods")
+          }'''
+          new_flat_dir = '''        flatDir {
+              dirs("mods", rootProject.file("libs"))
+          }'''
+          assert old_flat_dir in s, "Expected flatDir repository declaration not found"
+          root_build.write_text(s.replace(old_flat_dir, new_flat_dir))
+
           assert "codecui_version = 1.21.1-1.4.12" in props.read_text()
-          assert 'implementation(files("../libs/nexp.jar"))' in common.read_text()
+          assert 'implementation("nexp:nexp:1.2.0")' in common.read_text()
           assert 'modCompileOnly("maven.modrinth:zRIA8Bvc:tyxf4yfX")' in common.read_text()
-          assert 'implementation(files("../libs/nexp.jar"))' in fabric.read_text()
-          assert 'include(files("../libs/nexp.jar"))' in fabric.read_text()
+          assert 'implementation("nexp:nexp:1.2.0")' in fabric.read_text()
+          assert 'include("nexp:nexp:1.2.0")' in fabric.read_text()
           assert 'modImplementation("maven.modrinth:zRIA8Bvc:tyxf4yfX")' in fabric.read_text()
           PY
 
