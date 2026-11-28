@@ -27,6 +27,41 @@ jobs:
           test -f polytone-1.21.1/fabric/build.gradle.kts
           chmod +x polytone-1.21.1/gradlew
 
+      - name: Recover Nexp from official Polytone release
+        run: |
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://cdn.modrinth.com/data/3qAYkBMB/versions/bBFR7qsr/polytone-1.21-5.3.8-fabric.jar" \
+            -o /tmp/polytone-reference.jar
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile
+
+          source = Path("/tmp/polytone-reference.jar")
+          target = Path("polytone-1.21.1/libs/nexp.jar")
+          with zipfile.ZipFile(source) as archive:
+              matches = [
+                  name for name in archive.namelist()
+                  if name.lower().endswith(".jar")
+                  and "nexp" in Path(name).name.lower()
+              ]
+              if not matches:
+                  nested = [name for name in archive.namelist()
+                            if name.startswith("META-INF/jars/") and name.endswith(".jar")]
+                  raise SystemExit(
+                      "Nexp was not found inside the official Polytone JAR. "
+                      "Nested libraries: " + repr(nested)
+                  )
+              if len(matches) != 1:
+                  raise SystemExit("Expected exactly one Nexp JAR, found: " + repr(matches))
+              target.parent.mkdir(parents=True, exist_ok=True)
+              target.write_bytes(archive.read(matches[0]))
+
+          with zipfile.ZipFile(target) as archive:
+              if not archive.namelist():
+                  raise SystemExit("Extracted Nexp JAR is empty")
+          print(f"Recovered and validated {target} from {matches[0]}")
+          PY
+
       - name: Patch unavailable dependency coordinates
         working-directory: polytone-1.21.1
         run: |
@@ -39,14 +74,14 @@ jobs:
               "codecui_version = 1.21.1-1.4.10",
               "codecui_version = 1.21.1-1.4.12"
           )
-          s = s.replace(
-              "nexp_version = 1.2.0",
-              "nexp_version = 1.2.1"
-          )
           props.write_text(s)
 
           common = Path("common/build.gradle.kts")
           s = common.read_text()
+          s = s.replace(
+              'implementation("hollowpoint:nexp:${nexp_version}")',
+              'implementation(files("../libs/nexp.jar"))'
+          )
           s = s.replace(
               'compileOnly("net.mehvahdjukaar:nautilus_studio-common:${nautilus_studio_version}")',
               'modCompileOnly("maven.modrinth:zRIA8Bvc:tyxf4yfX")'
@@ -56,32 +91,24 @@ jobs:
           fabric = Path("fabric/build.gradle.kts")
           s = fabric.read_text()
           s = s.replace(
+              'include("hollowpoint:nexp:${nexp_version}")',
+              'include(files("../libs/nexp.jar"))'
+          )
+          s = s.replace(
+              'implementation("hollowpoint:nexp:${nexp_version}")',
+              'implementation(files("../libs/nexp.jar"))'
+          )
+          s = s.replace(
               'modImplementation("net.mehvahdjukaar:nautilus_studio-fabric:${nautilus_studio_version}")',
               'modImplementation("maven.modrinth:zRIA8Bvc:tyxf4yfX")'
           )
           fabric.write_text(s)
 
-          # The Nexp Maven endpoint currently serves malformed POM metadata.
-          # Resolve only its JAR artifact, while leaving other groups on the
-          # repository's normal Maven metadata handling.
-          root_build = Path("build.gradle.kts")
-          s = root_build.read_text()
-          old_repo = 'maven { url = uri("https://harleyoconnor.com/maven") } // Dynamic Trees'
-          new_repo = '''maven {
-                  url = uri("https://harleyoconnor.com/maven")
-                  content { excludeGroup("hollowpoint") }
-              }
-              maven {
-                  url = uri("https://harleyoconnor.com/maven")
-                  content { includeGroup("hollowpoint") }
-                  metadataSources { artifact() }
-              }'''
-          assert old_repo in s, "Expected Harley O'Connor Maven repository declaration not found"
-          root_build.write_text(s.replace(old_repo, new_repo))
-
           assert "codecui_version = 1.21.1-1.4.12" in props.read_text()
-          assert "nexp_version = 1.2.1" in props.read_text()
+          assert 'implementation(files("../libs/nexp.jar"))' in common.read_text()
           assert 'modCompileOnly("maven.modrinth:zRIA8Bvc:tyxf4yfX")' in common.read_text()
+          assert 'implementation(files("../libs/nexp.jar"))' in fabric.read_text()
+          assert 'include(files("../libs/nexp.jar"))' in fabric.read_text()
           assert 'modImplementation("maven.modrinth:zRIA8Bvc:tyxf4yfX")' in fabric.read_text()
           PY
 
